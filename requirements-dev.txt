@@ -1,0 +1,10 @@
+-r requirements.txt
+pandas>=2.0
+streamlit>=1.30
+plotly>=5.18
+
+# Optional - better semantic embeddings (too large for Vercel; local only)
+# sentence-transformers>=2.6
+# Optional - local Hugging Face generation backend
+# transformers>=4.40
+# torch

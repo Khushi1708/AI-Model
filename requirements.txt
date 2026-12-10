@@ -1,0 +1,4 @@
+# Slim runtime deps (web app + Vercel). Streamlit/eval extras: requirements-dev.txt
+flask>=3.0
+numpy>=1.24
+python-dotenv>=1.0

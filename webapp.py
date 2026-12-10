@@ -1,0 +1,115 @@
+"""Web app: modern chat-style frontend + JSON API for the SE-EV pipeline.
+
+Local:   python webapp.py   then open http://127.0.0.1:5000
+Vercel:  index.py imports `app` from here (see README, "Deploy to Vercel")
+"""
+import json
+import os
+import time
+
+import numpy as np
+from dotenv import load_dotenv
+from flask import Flask, Response, jsonify, request, send_from_directory
+
+from core.generator import ResponseGenerator
+from core.pipeline import SemanticEntropyPipeline
+
+load_dotenv()
+BASE = os.path.dirname(os.path.abspath(__file__))
+app = Flask(__name__, static_folder=os.path.join(BASE, "static"))
+SAMPLES = int(os.getenv("SEEV_SAMPLES", 5))          # fewer samples = faster on serverless
+RATE_LIMIT = int(os.getenv("RATE_LIMIT", 20))        # questions per IP per 10 minutes (per warm instance)
+_hits = {}
+_pipelines = {}
+
+
+def _default(o):
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    if isinstance(o, np.integer):
+        return int(o)
+    if isinstance(o, np.floating):
+        return float(o)
+    if isinstance(o, (set, frozenset)):
+        return sorted(o)
+    return str(o)
+
+
+def _pipeline(mode, model, key, online, thr):
+    k = (mode, model, key, online, thr)
+    if k not in _pipelines:
+        if len(_pipelines) > 6:
+            _pipelines.clear()
+        _pipelines[k] = SemanticEntropyPipeline(mode, model or None, key or None, thr, online_mode=online,
+                                                compare_models=False)
+    return _pipelines[k]
+
+
+@app.get("/")
+def index():
+    return send_from_directory(os.path.join(BASE, "static"), "index.html")
+
+
+def _limited(ip):
+    now = time.time()
+    hits = [t for t in _hits.get(ip, []) if now - t < 600]
+    _hits[ip] = hits if len(hits) >= RATE_LIMIT else hits + [now]
+    return len(hits) >= RATE_LIMIT
+
+
+@app.errorhandler(404)
+def not_found(_):
+    if request.method == "GET" and not request.path.startswith("/api/"):
+        return send_from_directory(os.path.join(BASE, "static"), "index.html")
+    return jsonify(error="Not found"), 404
+
+
+@app.get("/api/health")
+def health():
+    return jsonify(ok=True)
+
+
+@app.get("/api/status")
+def status():
+    keys = {n: bool(os.getenv(e)) for n, e in (("gemini", "GEMINI_API_KEY"), ("groq", "GROQ_API_KEY"),
+                                              ("kimi", "KIMI_API_KEY"), ("openai", "OPENAI_API_KEY"),
+                                              ("tavily", "TAVILY_API_KEY"))}
+    return jsonify(keys=keys, auto=ResponseGenerator.resolve("auto"))
+
+
+@app.post("/api/ask")
+def ask():
+    ip = (request.headers.get("X-Forwarded-For", "").split(",")[0].strip()) or request.remote_addr or "?"
+    if _limited(ip):
+        return jsonify(error="Too many questions. Please wait a few minutes and try again."), 429
+    d = request.get_json(silent=True) or {}
+    q = (d.get("question") or "").strip()
+    if not q or len(q) > 500:
+        return jsonify(error="Please enter a question (max 500 characters)."), 400
+    mode = d.get("mode", "auto")
+    if mode not in ("auto", "simulation", "openai", "gemini", "kimi", "groq"):
+        return jsonify(error="Unknown backend."), 400
+    n = max(3, min(int(d.get("samples", SAMPLES)), 12))
+    p = _pipeline(mode, d.get("model"), d.get("api_key"), bool(d.get("online", True)), 0.75)
+    r = p.run(q, n, 0.8)
+    ent, ver, ov, cl = r["entropy"], r["verification"], r["overall_status"], r["clustering"]
+    unverified = (not ver["evidence_found"]) or ver["claims"][0]["label"] == "unverified"
+    level = "bad" if (ver["has_contradiction"] or ver["is_hallucination"] or ent["is_hallucination_suspect"]) \
+        else ("warn" if unverified else "ok")
+    out = {
+        "question": q, "answer": ov["answer"], "status": ov["status"], "level": level,
+        "confidence": ent["confidence_score"], "entropy": ent["normalized_entropy"], "n_samples": r["n_samples"],
+        "clusters": [{"size": len(ix), "prob": cl["cluster_probabilities"][c], "rep": cl["cluster_representatives"][c]}
+                     for c, ix in cl["clusters"].items()],
+        "verification": {"status": ver["verification_status"], "source": ver["verification_source"],
+                         "explanation": ver["explanation"], "claims": ver["claims"], "title": ver["evidence_title"],
+                         "extract": ver["evidence_extract"], "url": ver["evidence_url"], "h": ver["combined_score"],
+                         "tau": ver["combined_threshold"], "verified_answer": ver["verified_answer"]},
+        "online": {k: r["online"][k] for k in ("enabled", "used", "provider", "answer_mode", "sources")},
+        "warnings": r["warnings"], "backend": r["backend"],
+    }
+    return Response(json.dumps(out, default=_default), mimetype="application/json")
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=int(os.getenv("PORT", 5000)), debug=False)

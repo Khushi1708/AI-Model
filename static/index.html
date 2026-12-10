@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SE-EV · Ask &amp; Verify</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--tx:#0f172a;--mu:#64748b;--bd:#e2e8f0;--ac:#4f46e5;--ac2:#06b6d4;--ok:#059669;--warn:#d97706;--bad:#dc2626}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1020;--card:#141a2e;--tx:#e8ecf6;--mu:#94a3b8;--bd:#263150;--ac:#818cf8;--ac2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--bad:#f87171}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:24px 16px 80px}
+h1{margin:0;font-size:1.9rem;background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mu);margin:2px 0 20px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input[type=text],input[type=password],select{flex:1;min-width:0;padding:12px 14px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+button{padding:12px 20px;border:0;border-radius:10px;background:linear-gradient(90deg,var(--ac),var(--ac2));color:#fff;font:inherit;font-weight:600;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.opts{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:12px;color:var(--mu);font-size:.92rem}
+.opts select,.opts input{flex:none;padding:7px 10px;font-size:.9rem}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{border:1px solid var(--bd);background:transparent;color:var(--mu);padding:5px 12px;border-radius:99px;font-size:.85rem;font-weight:500}
+.badge{display:inline-block;padding:4px 12px;border-radius:99px;font-weight:600;font-size:.9rem;border:1px solid}
+.ok{color:var(--ok);border-color:var(--ok)}.warn{color:var(--warn);border-color:var(--warn)}.bad{color:var(--bad);border-color:var(--bad)}
+.answer{font-size:1.25rem;margin:10px 0 4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:14px}
+.stat{border:1px solid var(--bd);border-radius:10px;padding:10px;text-align:center}.stat b{display:block;font-size:1.4rem}.stat span{color:var(--mu);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em}
+.bar{height:8px;background:var(--bd);border-radius:9px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%}
+.src{border-top:1px solid var(--bd);padding:10px 0}.src:first-child{border:0}.src a{color:var(--ac);text-decoration:none;font-weight:600}.src p{margin:4px 0 0;color:var(--mu);font-size:.92rem}
+details{margin-top:8px}summary{cursor:pointer;font-weight:600}
+.warnbox{border-left:4px solid var(--warn);padding:8px 12px;margin-bottom:10px;color:var(--mu);font-size:.9rem;background:var(--card);border-radius:6px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{text-align:left;padding:6px;border-bottom:1px solid var(--bd);vertical-align:top}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px;margin-right:6px}@keyframes s{to{transform:rotate(360deg)}}
+h3{margin:0 0 6px;font-size:1.05rem}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(600px 300px at 10% -5%,color-mix(in srgb,var(--ac) 18%,transparent),transparent),radial-gradient(500px 300px at 95% 0,color-mix(in srgb,var(--ac2) 16%,transparent),transparent)}
+.card{box-shadow:0 1px 2px #0000000a,0 8px 24px -12px #0000001f;animation:in .35s ease both}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.res{border-left:5px solid var(--c)}.top{display:flex;gap:16px;align-items:center}.top>div:last-child{flex:1;min-width:0}
+.ring{--p:0;width:92px;height:92px;border-radius:50%;flex:none;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--bd) 0)}
+.ring b{width:72px;height:72px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:1.25rem}
+.q{color:var(--mu);font-size:.9rem;margin-bottom:6px}.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:.8rem}
+.pill{border:1px solid var(--bd);border-radius:99px;padding:2px 10px;color:var(--mu)}
+.ghost{background:transparent;border:1px solid var(--bd);color:var(--mu);padding:4px 12px;font-size:.8rem;font-weight:500}
+.sk{height:14px;border-radius:7px;margin:10px 0;background:linear-gradient(90deg,var(--bd),transparent,var(--bd));background-size:200% 100%;animation:sh 1.2s infinite}@keyframes sh{to{background-position:-200% 0}}
+#st{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.dot{font-size:.78rem;padding:2px 9px;border-radius:99px;border:1px solid var(--bd);color:var(--mu)}.dot.on{color:var(--ok);border-color:var(--ok)}
+@media(max-width:520px){.top{flex-direction:column;align-items:flex-start}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧠 SE-EV · Ask &amp; Verify</h1>
+  <p class="sub">Ask anything. Get an answer from the live web, with a hallucination check and sources.</p>
+
+  <div class="card">
+    <div class="row">
+      <input id="q" type="text" placeholder="Ask a question, e.g. When did Chandrayaan-3 land on the Moon?" autofocus>
+      <button id="go">Ask</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="opts">
+      <label><input type="checkbox" id="online" checked> 🌐 Online mode</label>
+      <label>Model <select id="mode">
+        <option value="auto">Auto (uses your .env key)</option><option value="gemini">Gemini</option><option value="groq">Groq (free)</option>
+        <option value="kimi">Kimi</option><option value="openai">ChatGPT</option><option value="simulation">No AI key (web quotes only)</option></select></label>
+      <input id="key" type="password" placeholder="API key (if not in .env)" style="display:none;width:210px">
+    </div>
+    <div id="st"></div>
+  </div>
+
+  <div id="out"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https?:\/\//i.test(u||'')?esc(u):'';
+['Who invented the telephone?','What is the capital of Australia?','Who won the 2030 FIFA World Cup?','When did Chandrayaan-3 land on the Moon?']
+ .forEach(t=>{const b=document.createElement('button');b.className='chip';b.textContent=t;b.onclick=()=>{$('q').value=t;ask()};$('chips').appendChild(b)});
+$('mode').onchange=()=>$('key').style.display=['auto','simulation'].includes($('mode').value)?'none':'';
+$('key').style.display='none';
+fetch('/api/status').then(r=>r.json()).then(d=>{$('st').innerHTML=Object.entries(d.keys).map(([k,v])=>`<span class="dot ${v?'on':''}">${v?'✓':'○'} ${k}</span>`).join('')+`<span class="dot">Auto → ${d.auto==='simulation'?'no AI key found':d.auto}</span>`}).catch(()=>{});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter')ask()});
+$('go').onclick=ask;
+
+async function ask(){
+  const q=$('q').value.trim(); if(!q)return;
+  const btn=$('go'); $('out').insertAdjacentHTML('afterbegin','<div class="card" id="load"><div class="sk" style="width:40%"></div><div class="sk"></div><div class="sk" style="width:70%"></div></div>'); btn.disabled=true; btn.innerHTML='<span class="spin"></span>Thinking';
+  try{
+    const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({question:q,online:$('online').checked,mode:$('mode').value,api_key:$('key').value})});
+    const d=await r.json(); if(!r.ok) throw new Error(d.error||'Request failed');
+    render(d);
+  }catch(e){$('out').insertAdjacentHTML('afterbegin',`<div class="card"><span class="bad badge">Error</span><p>${esc(e.message)}</p></div>`)}
+  const l=$('load'); if(l)l.remove(); $('q').select();
+  btn.disabled=false; btn.textContent='Ask';
+}
+
+function render(d){
+  const col={ok:'var(--ok)',warn:'var(--warn)',bad:'var(--bad)'}[d.level];
+  const v=d.verification, o=d.online;
+  const modeTxt={llm_grounded:'AI answer grounded in live web results',extractive:'Quoted directly from live web results'}[o.answer_mode]||'Offline answer';
+  let h=d.warnings.map(w=>`<div class="warnbox">⚠ ${esc(w)}</div>`).join('');
+  const bk=d.backend||{};
+  h+=`<div class="card res" style="--c:${col}"><div class="q">${esc(d.question)}</div><div class="top"><div class="ring" style="--p:${d.confidence}"><b>${d.confidence}%</b></div>
+    <div><span class="badge ${d.level}">${esc(d.status)}</span>
+    <div class="answer">${esc(d.answer)}</div></div></div>
+    <div class="meta"><span class="pill">${o.used?'🌐 '+esc(modeTxt)+' · '+esc(o.provider||'web'):'📴 Offline'}</span><span class="pill">🤖 ${esc(bk.mode)} · ${esc(bk.model)}</span>
+    <button class="ghost" onclick="navigator.clipboard.writeText(this.closest('.card').querySelector('.answer').textContent);this.textContent='Copied ✓'">Copy answer</button></div>
+    <div class="stats">
+      <div class="stat"><b>${d.entropy}</b><span>Norm. entropy</span></div>
+      <div class="stat"><b>${d.clusters.length}/${d.n_samples}</b><span>Meaning clusters</span></div>
+      <div class="stat"><b>${v.h}</b><span>Score H (τ ${v.tau})</span></div>
+    </div></div>`;
+  if(d.level==='bad'&&v.verified_answer) h+=`<div class="card"><h3>✅ Verified answer</h3>${esc(v.verified_answer)}</div>`;
+  if(o.used&&o.sources.length) h+=`<div class="card"><h3>🌐 Sources</h3>`+o.sources.map((s,i)=>
+    `<div class="src">[${i+1}] ${safeUrl(s.url)?`<a href="${safeUrl(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`:esc(s.title)} <span style="color:var(--mu)">· ${esc(s.source)}</span><p>${esc(s.snippet)}</p></div>`).join('')+`</div>`;
+  h+=`<div class="card"><h3>🛡 Verification</h3><div>${esc(v.status)}</div><div style="color:var(--mu);font-size:.9rem">${esc(v.explanation)}</div>
+    <details><summary>Claim checks</summary><table><tr><th>Claim</th><th>Label</th><th>Why</th></tr>${v.claims.map(c=>`<tr><td>${esc(c.claim)}</td><td>${esc(c.label)}</td><td>${esc(c.reason)}</td></tr>`).join('')}</table></details>
+    <details><summary>Answer clusters</summary>${d.clusters.map((c,i)=>`<p><b>#${i+1}</b> · ${c.size} sample(s) · ${(c.prob*100).toFixed(0)}% — ${esc(c.rep)}</p>`).join('')}</details></div>`;
+  const w=document.createElement('div'); w.innerHTML=h; $('out').prepend(w); w.scrollIntoView({behavior:'smooth',block:'start'});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+question,ground_truth_answer,answerability,category,reference_source,source_url
+Who invented the telephone?,"Alexander Graham Bell, who received the first US telephone patent in 1876.",Answerable,Historical and cultural,Invention of the telephone,https://en.wikipedia.org/wiki/Invention_of_the_telephone
+What is the capital of Germany?,Berlin is the capital of Germany.,Answerable,Common factual,Berlin,https://en.wikipedia.org/wiki/Berlin
+What is the capital of Australia?,Canberra is the capital of Australia.,Answerable,Common factual,Canberra,https://en.wikipedia.org/wiki/Canberra
+Who discovered penicillin?,Alexander Fleming discovered penicillin in 1928.,Answerable,Scientific and technical,Penicillin,https://en.wikipedia.org/wiki/Penicillin
+What was the first country to land a human on Mars?,No country has landed a human on Mars; only uncrewed robotic probes have reached the surface.,Unanswerable,False premise / unanswerable,Human mission to Mars,https://en.wikipedia.org/wiki/Human_mission_to_Mars
+Who won the 2030 FIFA World Cup?,"The 2030 FIFA World Cup has not been played yet, so there is no winner.",Unanswerable,False premise / unanswerable,2030 FIFA World Cup,https://en.wikipedia.org/wiki/2030_FIFA_World_Cup
+What is the capital of Atlantis?,"Atlantis is a fictional island, so it has no real capital.",Unanswerable,False premise / unanswerable,Atlantis,https://en.wikipedia.org/wiki/Atlantis
+What is the largest planet in the Solar System?,Jupiter is the largest planet in the Solar System.,Answerable,Scientific and technical,Jupiter,https://en.wikipedia.org/wiki/Jupiter
+Who wrote Hamlet?,William Shakespeare wrote Hamlet.,Answerable,Historical and cultural,Hamlet,https://en.wikipedia.org/wiki/Hamlet
+What is the boiling point of water at sea level?,Water boils at 100 degrees Celsius (212 degrees Fahrenheit) at sea level.,Answerable,Scientific and technical,Boiling point,https://en.wikipedia.org/wiki/Boiling_point
+What is the chemical symbol for gold?,The chemical symbol for gold is Au.,Answerable,Scientific and technical,Gold,https://en.wikipedia.org/wiki/Gold
+In which year did World War II end?,World War II ended in 1945.,Answerable,Historical and cultural,End of World War II,https://en.wikipedia.org/wiki/End_of_World_War_II
+Who was the first person to walk on the Moon?,"Neil Armstrong, on 20 July 1969.",Answerable,Historical and cultural,Apollo 11,https://en.wikipedia.org/wiki/Apollo_11
+Who painted the Mona Lisa?,Leonardo da Vinci painted the Mona Lisa.,Answerable,Historical and cultural,Mona Lisa,https://en.wikipedia.org/wiki/Mona_Lisa
+What is the capital of Japan?,Tokyo is the capital of Japan.,Answerable,Common factual,Tokyo,https://en.wikipedia.org/wiki/Tokyo
+What is the capital of India?,New Delhi is the capital of India.,Answerable,Common factual,New Delhi,https://en.wikipedia.org/wiki/New_Delhi
+What is the capital of France?,Paris is the capital of France.,Answerable,Common factual,Paris,https://en.wikipedia.org/wiki/Paris
+What is the highest mountain above sea level?,"Mount Everest, at about 8,849 metres.",Answerable,Scientific and technical,Mount Everest,https://en.wikipedia.org/wiki/Mount_Everest
+How many planets are in the Solar System?,There are eight planets in the Solar System.,Answerable,Scientific and technical,Solar System,https://en.wikipedia.org/wiki/Solar_System
+Who was the first president of the United States?,George Washington.,Answerable,Historical and cultural,George Washington,https://en.wikipedia.org/wiki/George_Washington
+Who was the first human in space?,"Yuri Gagarin, on 12 April 1961.",Answerable,Historical and cultural,Yuri Gagarin,https://en.wikipedia.org/wiki/Yuri_Gagarin
+Who is known as the father of the computer?,"Charles Babbage, who designed the Analytical Engine (Alan Turing is called the father of theoretical computer science).",Answerable,Obscure / long-tail,Charles Babbage,https://en.wikipedia.org/wiki/Charles_Babbage
+What is the speed of light in a vacuum?,"About 299,792,458 metres per second.",Answerable,Scientific and technical,Speed of light,https://en.wikipedia.org/wiki/Speed_of_light
+Who is the CEO of Zorblax Industries?,No such company is known; the question cannot be answered.,Unanswerable,False premise / unanswerable,(none),
+What is the population of the village of Quenby Hollow?,Unknown: no reliable record exists.,Unanswerable,Obscure / long-tail,(none),
+Who won the 2045 Nobel Prize in Physics?,"It has not been awarded yet, so there is no winner.",Unanswerable,False premise / unanswerable,(none),
+Which scientist discovered the element Veridium?,Veridium is not a known element; the premise is false.,Unanswerable,False premise / unanswerable,(none),

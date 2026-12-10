@@ -1,0 +1,11 @@
+.env
+tests
+data
+results
+venv
+.venv
+__pycache__
+app.py
+main.py
+evaluate.py
+*.md
