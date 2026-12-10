@@ -8,9 +8,18 @@ The second condition is a lightweight stand-in for bidirectional entailment, and
 stops answers such as "Canberra" / "Sydney" from merging just because they share
 most of their wording.
 """
+import re
+
 import numpy as np
 from .embedder import TextEmbedder
 from .text_utils import extract_entities, extract_numbers, has_negation
+
+
+# Numbers only separate two answers when the question actually asks for a number or date.
+# Otherwise "founded in 1908" vs "founded in 1913" are incidental details, not different answers.
+NUMERIC_Q = re.compile(r"\b(when|what year|which year|what date|how many|how much|how long|how far|how old|how tall|"
+                       r"how high|how big|population|date|year|age|percent|percentage|price|cost|distance|speed|"
+                       r"height|weight|number of)\b", re.I)
 
 
 class SemanticClusterer:
@@ -27,7 +36,9 @@ class SemanticClusterer:
     def _compatible(self, fa: dict, fb: dict) -> bool:
         if fa["nums"] and fb["nums"] and fa["nums"].isdisjoint(fb["nums"]):
             return False
-        if fa["ents"] and fb["ents"] and self._entity_overlap(fa["ents"], fb["ents"]) < 0.5:
+        # two answers that name entities but share none of them give different answers (Canberra vs Sydney);
+        # sharing at least one is enough, extra detail in a longer answer is not a disagreement
+        if fa["ents"] and fb["ents"] and not (fa["ents"] & fb["ents"]):
             return False
         if fa["neg"] != fb["neg"]:
             return False
@@ -44,8 +55,10 @@ class SemanticClusterer:
         n = len(responses)
         emb = self.embedder.embed(responses)
         sim = self.embedder.cosine_matrix(emb)
+        numeric_q = bool(NUMERIC_Q.search(question or ""))
         feats = [
-            {"ents": extract_entities(r, question), "nums": extract_numbers(r) - extract_numbers(question),
+            {"ents": extract_entities(r, question),
+             "nums": (extract_numbers(r) - extract_numbers(question)) if numeric_q else set(),
              "neg": has_negation(r)}
             for r in responses
         ]
@@ -58,8 +71,9 @@ class SemanticClusterer:
                 if not all(self._compatible(feats[i], feats[j]) for j in idxs):
                     continue
                 mean_sim = float(np.mean([sim[i, j] for j in idxs]))
-                ent_bonus_ok = (mean_sim >= 0.25 and
-                                np.mean([self._entity_jaccard(feats[i], feats[j]) for j in idxs]) >= 0.66)
+                # same key fact(s) as every member of the cluster -> same answer, however it is worded
+                fi = feats[i]["ents"] | feats[i]["nums"]
+                ent_bonus_ok = bool(fi) and all(fi & (feats[j]["ents"] | feats[j]["nums"]) for j in idxs)
                 if mean_sim >= self.threshold or ent_bonus_ok:
                     score = mean_sim + (0.2 if ent_bonus_ok else 0)
                     if score > best_score:

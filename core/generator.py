@@ -129,7 +129,7 @@ class ResponseGenerator:
         models += [m for m in config.GEMINI_FALLBACKS if m not in models]  # old names get retired -> try newer ones
         body = {"systemInstruction": {"parts": [{"text": system}]},
                 "contents": [{"role": "user", "parts": [{"text": user}]}],
-                "generationConfig": {"temperature": min(temperature, 2.0), "maxOutputTokens": 200}}
+                "generationConfig": {"temperature": min(temperature, 2.0), "maxOutputTokens": 512}}
         out, model, last = [], None, None
         for _ in range(1):
             for m in ([model] if model else models):

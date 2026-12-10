@@ -3,6 +3,7 @@
 -> 6 verification (retrieval + rules) -> 7 final report.
 """
 import os
+import re
 from collections import Counter
 
 from . import config
@@ -10,6 +11,7 @@ from .clustering import SemanticClusterer
 from .embedder import TextEmbedder
 from .entropy import semantic_entropy
 from .generator import ResponseGenerator, GeneratorError
+from .clustering import NUMERIC_Q
 from .text_utils import extract_entities, extract_numbers
 from .verifier import Verifier
 from .web_search import WebSearcher, best_sentences
@@ -35,6 +37,8 @@ class SemanticEntropyPipeline:
         self.model_name = model_name
         self.api_key = api_key
         self.embedder = TextEmbedder(prefer_neural=prefer_neural_embedder)
+        if self.embedder.model is None:   # hashing embedder scores real paraphrases ~0.3-0.6, not 0.75+
+            similarity_threshold = min(similarity_threshold, 0.5)
         self.clusterer = SemanticClusterer(self.embedder, similarity_threshold)
         self.verifier = Verifier(self.embedder, use_wikipedia=use_wikipedia)
         self.generator = ResponseGenerator(generator_mode, model_name, api_key)
@@ -47,6 +51,28 @@ class SemanticEntropyPipeline:
         groups = Counter(sig(r) for r in responses)
         top = groups.most_common(1)[0][0]
         return sorted([r for r in responses if sig(r) == top], key=len)[0]
+
+    def _web_consensus(self, question, pairs):
+        """Extractive mode: each sample is a sentence from a *different* web page, so the sentences are
+        never worded alike and plain clustering would put every one in its own cluster (entropy 1.0 -> 0%).
+        Instead group the sources by the key fact they state (a name / number the question did not contain);
+        sources that state the top fact form one cluster, the rest stay separate."""
+        numeric_q = bool(NUMERIC_Q.search(question))
+        facts = []
+        for sent, _ in pairs:
+            f = set(extract_entities(sent, question))
+            if numeric_q:
+                f |= extract_numbers(sent) - extract_numbers(question)
+            facts.append(f)
+        count = Counter(x for f in facts for x in f)
+        if not count:
+            return None
+        top, support = max(count.items(), key=lambda kv: (kv[1], -len(kv[0])))
+        if support < 2 and len(pairs) > 1:   # no two sources agree on anything
+            return None
+        members = [i for i, f in enumerate(facts) if top in f]
+        rest = [i for i in range(len(pairs)) if i not in members]
+        return [members] + [[i] for i in rest]
 
     def _all_models(self, question, temperature, context=None):
         out = {}
@@ -111,12 +137,26 @@ class SemanticEntropyPipeline:
                 else:
                     warnings.append(f"Live generation failed ({e}). Fell back to the offline simulator.")
                     responses = ResponseGenerator("simulation").simulate(question, n_samples, temperature)
+        responses = [r for r in responses if r and r.strip()]   # an empty reply is not an answer
+        if not responses:
+            warnings.append("The model returned empty answers. Fell back to the offline simulator.")
+            responses = ResponseGenerator("simulation").simulate(question, n_samples, temperature)
         n = len(responses)
         if n < 2:
             warnings.append("Fewer than 2 samples: semantic entropy is not meaningful.")
 
         # Steps 3-4 - embeddings + clustering
         clustering = self.clusterer.cluster(responses, question)
+        if online["answer_mode"] == "extractive" and n >= 2:
+            groups = self._web_consensus(question, [(r, None) for r in responses])
+            if groups:
+                members = {i: g for i, g in enumerate(groups)}
+                sim = clustering["similarity_matrix"]
+                clustering.update(
+                    clusters=members,
+                    cluster_probabilities={c: len(g) / n for c, g in members.items()},
+                    cluster_representatives={c: responses[g[0]] for c, g in members.items()},   # best-ranked source first
+                    cluster_labels=[next(c for c, g in members.items() if i in g) for i in range(n)])
         # Step 5 - semantic entropy
         entropy = semantic_entropy(clustering["cluster_probabilities"], n, config.SE_SUSPECT_THRESHOLD)
 

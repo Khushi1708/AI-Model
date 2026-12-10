@@ -74,7 +74,8 @@ def status():
     keys = {n: bool(os.getenv(e)) for n, e in (("gemini", "GEMINI_API_KEY"), ("groq", "GROQ_API_KEY"),
                                               ("kimi", "KIMI_API_KEY"), ("openai", "OPENAI_API_KEY"),
                                               ("tavily", "TAVILY_API_KEY"))}
-    return jsonify(keys=keys, auto=ResponseGenerator.resolve("auto"))
+    return jsonify(available=[k for k, v in keys.items() if v and k != "tavily"], web=keys["tavily"],
+                   auto=ResponseGenerator.resolve("auto"))
 
 
 @app.post("/api/ask")
@@ -89,7 +90,10 @@ def ask():
     mode = d.get("mode", "auto")
     if mode not in ("auto", "simulation", "openai", "gemini", "kimi", "groq"):
         return jsonify(error="Unknown backend."), 400
-    n = max(3, min(int(d.get("samples", SAMPLES)), 12))
+    try:
+        n = max(3, min(int(d.get("samples", SAMPLES)), 12))
+    except (TypeError, ValueError):
+        n = SAMPLES
     p = _pipeline(mode, d.get("model"), d.get("api_key"), bool(d.get("online", True)), 0.75)
     r = p.run(q, n, 0.8)
     ent, ver, ov, cl = r["entropy"], r["verification"], r["overall_status"], r["clustering"]
@@ -99,12 +103,15 @@ def ask():
     out = {
         "question": q, "answer": ov["answer"], "status": ov["status"], "level": level,
         "confidence": ent["confidence_score"], "entropy": ent["normalized_entropy"], "n_samples": r["n_samples"],
+        "entropy_raw": ent["raw_entropy"], "entropy_level": ent["uncertainty_level"],
         "clusters": [{"size": len(ix), "prob": cl["cluster_probabilities"][c], "rep": cl["cluster_representatives"][c]}
                      for c, ix in cl["clusters"].items()],
         "verification": {"status": ver["verification_status"], "source": ver["verification_source"],
                          "explanation": ver["explanation"], "claims": ver["claims"], "title": ver["evidence_title"],
                          "extract": ver["evidence_extract"], "url": ver["evidence_url"], "h": ver["combined_score"],
-                         "tau": ver["combined_threshold"], "verified_answer": ver["verified_answer"]},
+                         "tau": ver["combined_threshold"], "verified_answer": ver["verified_answer"],
+                         "v_ret": ver["v_retrieval"], "v_rule": ver["v_rule"],
+                         "rules": [{"name": x["name"], "triggered": x["triggered"]} for x in ver["rules"]]},
         "online": {k: r["online"][k] for k in ("enabled", "used", "provider", "answer_mode", "sources")},
         "warnings": r["warnings"], "backend": r["backend"],
     }
