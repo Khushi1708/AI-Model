@@ -5,12 +5,14 @@ Vercel:  index.py imports `app` from here (see README, "Deploy to Vercel")
 """
 import json
 import os
+import re
 import time
 
 import numpy as np
 from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, request, send_from_directory
 
+from core import history_store as hs
 from core.generator import ResponseGenerator
 from core.pipeline import SemanticEntropyPipeline
 
@@ -116,6 +118,54 @@ def ask():
         "warnings": r["warnings"], "backend": r["backend"],
     }
     return Response(json.dumps(out, default=_default), mimetype="application/json")
+
+
+# ---- query history (Firestore when FIREBASE_SERVICE_ACCOUNT is set; otherwise 503 and the page uses localStorage) ----
+_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def _hist_guard():
+    if not hs.configured():
+        return jsonify(error="History storage is not configured."), 503
+    if not _UUID.fullmatch(request.headers.get("X-Client-Id", "")):
+        return jsonify(error="Missing or invalid client id."), 400
+    return None
+
+
+def _hist(fn):
+    g = _hist_guard()
+    if g:
+        return g
+    try:
+        return fn(request.headers["X-Client-Id"])
+    except Exception:
+        return jsonify(error="History storage error."), 502
+
+
+@app.get("/api/history")
+def hist_list():
+    return _hist(lambda u: jsonify(items=hs.items(u)))
+
+
+@app.post("/api/history")
+def hist_add():
+    b = request.get_json(silent=True) or {}
+    d = b.get("d")
+    if not isinstance(d, dict) or not isinstance(d.get("question"), str) or len(json.dumps(d, default=_default)) > 300000:
+        return jsonify(error="Nothing valid to save."), 400
+    ts = b.get("ts")
+    ts = ts if isinstance(ts, int) and 0 < ts <= int(time.time() * 1000) + 60000 else None
+    return _hist(lambda u: jsonify(id=hs.add(u, str(b.get("mode", ""))[:20], d, ts)))
+
+
+@app.delete("/api/history/<doc_id>")
+def hist_del(doc_id):
+    return _hist(lambda u: (hs.delete(u, doc_id), jsonify(ok=True))[1])
+
+
+@app.delete("/api/history")
+def hist_clear():
+    return _hist(lambda u: (hs.clear(u), jsonify(ok=True))[1])
 
 
 if __name__ == "__main__":

@@ -132,7 +132,7 @@ h2{font-size:1.6rem;margin-bottom:6px}.sec{margin:26px 0 12px;font-size:1.05rem;
  <div id="cout" style="margin-top:18px"></div>
 </section>
 
-<section class="v" id="v-history" hidden><div class="top"><div><h2>Query history</h2><p class="mu">Saved in this browser only. Open any entry to see its full dashboard.</p></div><div class="row" style="margin:0"><label class="field">Filter<input id="hf" type="search" placeholder="Search questions"></label><button class="btn gh" id="hclr" type="button">Clear all</button></div></div><div id="hout"></div></section>
+<section class="v" id="v-history" hidden><div class="top"><div><h2>Query history</h2><p class="mu" id="hsub">Saved in this browser only. Open any entry to see its full dashboard.</p></div><div class="row" style="margin:0"><label class="field">Filter<input id="hf" type="search" placeholder="Search questions"></label><button class="btn gh" id="hclr" type="button">Clear all</button></div></div><div id="hout"></div></section>
 
 <section class="v" id="v-method" hidden>
  <h2>The SE-EV methodology</h2><p class="mu" style="max-width:66ch;margin-bottom:20px">SE-EV combines semantic entropy, which asks whether a model keeps meaning the same thing, with evidence verification, which asks whether the claim matches a source.</p>
@@ -153,6 +153,14 @@ const COL={ok:'var(--ok)',warn:'var(--warn)',bad:'var(--bad)'},EX=['Who invented
 const S={site:'web',status:null,cur:null,busy:false,hist:[]};
 try{S.hist=JSON.parse(localStorage.getItem('seev_hist2')||'[]')}catch{}
 const save=()=>{try{localStorage.setItem('seev_hist2',JSON.stringify(S.hist))}catch{}};
+let CID;try{CID=localStorage.getItem('seev_cid')}catch{}if(!CID){CID=crypto.randomUUID();try{localStorage.setItem('seev_cid',CID)}catch{}}
+const HX=(p,o={})=>fetch(p,{...o,headers:{'Content-Type':'application/json','X-Client-Id':CID}});
+const hsub=()=>{$('hsub').textContent=(S.cloud?'Stored in the cloud and linked to this browser. ':'Saved in this browser only. ')+'Open any entry to see its full dashboard.'};
+function addHist(d,mode){const e={id:String(Date.now()),d,mode,ts:Date.now()};S.hist=[e,...S.hist].slice(0,30);save();
+ if(S.cloud)HX('/api/history',{method:'POST',body:JSON.stringify({mode,d,ts:e.ts})}).then(r=>r.json()).then(j=>{if(j.id){e.id=j.id;save()}}).catch(()=>{});return e}
+async function sync(){try{let r=await HX('/api/history');if(!r.ok)throw 0;let j=await r.json();
+ if(!j.items.length&&S.hist.length){await Promise.all([...S.hist].reverse().map(e=>HX('/api/history',{method:'POST',body:JSON.stringify({mode:e.mode,d:e.d,ts:e.ts})})));j=await(await HX('/api/history')).json()}
+ S.cloud=true;S.hist=j.items;save()}catch{S.cloud=false}hsub();if(!$('v-history').hidden)drawHist()}
 const say=t=>{$('live').textContent=t};
 /* theme + nav */
 $('theme').onclick=()=>{const d=document.documentElement,n=d.dataset.theme==='dark'?'light':'dark';d.dataset.theme=n;try{localStorage.setItem('seev_theme',n)}catch{}$('theme').setAttribute('aria-label','Switch to '+(n==='dark'?'light':'dark')+' mode')};
@@ -182,7 +190,7 @@ async function ask(){
  let i=1;const t=setInterval(()=>{i=Math.min(i+1,5);loading(q,i)},2600);
  try{
   if(api_&&!key&&!(S.status?.available||[]).includes(mode))throw new Error('No site key is set up for '+NAMES[mode]+'. Enter your own API key, pick another provider, or switch to Web search mode.');
-  const d=await api(q,mode,$('online').checked,key,model);S.cur={id:Date.now(),d,mode,ts:Date.now()};S.hist=[S.cur,...S.hist].slice(0,30);save();showRes();say('Analysis complete.')
+  const d=await api(q,mode,$('online').checked,key,model);S.cur=addHist(d,mode);showRes();say('Analysis complete.')
  }catch(e){errState(q,e.message)}
  clearInterval(t);S.busy=false;$('go').disabled=false;$('go').textContent='Check answer'}
 function loading(q,a=1){$('res').innerHTML=`<div class="card" aria-busy="true"><h3>Analyzing</h3><p class="sub" style="overflow-wrap:anywhere">${esc(q)}</p><ol class="steps">${LAB.map((t,i)=>`<li class="${i<a?'done':i===a?'now':'wait'}"><span class="dotc">${i<a?'✓':''}</span><div><b>${t}</b>${i===a?'<span>Working…</span>':''}</div></li>`).join('')}</ol><div class="grid g3" style="margin-top:16px"><div class="sk" style="height:90px"></div><div class="sk" style="height:90px"></div><div class="sk" style="height:90px"></div></div></div>`}
@@ -246,15 +254,15 @@ function cdraw(R,q){const ok=R.filter(r=>r.st==='ok');
  const cards=`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${R.map(r=>{if(r.st==='wait'||r.st==='run')return `<div class="card" aria-busy="true"><h3>${NAMES[r.m]}</h3><p class="sub">${r.st==='run'?'Running…':'Queued'}</p><div class="sk" style="margin-bottom:8px"></div><div class="sk" style="width:70%"></div></div>`;
   if(r.st==='err')return `<div class="card" role="alert" style="border-color:var(--bad)"><h3>${NAMES[r.m]}</h3><p style="color:var(--bad)">${esc(r.e)}</p></div>`;
   const d=r.d,[vt]=verdict(d);return `<div class="card"><h3>${NAMES[r.m]}</h3><span class="pill" style="--c:${COL[d.level]};margin:6px 0 10px"><i></i>${esc(vt)}</span><p class="ans" style="font-size:.95rem">${esc(d.answer)}</p><div class="kv" style="grid-template-columns:repeat(2,1fr)"><div><small>Entropy</small><b>${d.entropy}</b></div><div><small>Agreement</small><b>${d.confidence}%</b></div><div><small>SE-EV score</small><b>${d.verification.h}</b></div><div><small>Groups</small><b>${d.clusters.length}</b></div></div><button class="btn gh" type="button" data-open="${r.m}" style="margin-top:12px">Open dashboard</button></div>`}).join('')}</div>`;
- $('cout').innerHTML=bars+cards;$('cout').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const r=R.find(x=>x.m===b.dataset.open);S.cur={id:Date.now(),d:r.d,mode:r.m,ts:Date.now()};S.hist=[S.cur,...S.hist].slice(0,30);save();location.hash='#/results'})}
+ $('cout').innerHTML=bars+cards;$('cout').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{const r=R.find(x=>x.m===b.dataset.open);S.cur=addHist(r.d,r.m);location.hash='#/results'})}
 /* history */
 function drawHist(){const f=$('hf').value.toLowerCase(),L=S.hist.filter(h=>h.d.question.toLowerCase().includes(f));
- if(!S.hist.length){$('hout').innerHTML='<div class="state"><h3>No queries yet</h3><p>Every question you check is saved here, in this browser only.</p><a class="btn" href="#/" style="text-decoration:none">Ask a question</a></div>';return}
+ if(!S.hist.length){$('hout').innerHTML='<div class="state"><h3>No queries yet</h3><p>Every question you check is saved here.</p><a class="btn" href="#/" style="text-decoration:none">Ask a question</a></div>';return}
  const ser=[...S.hist].reverse().map(h=>h.d.confidence),W=600,H=70,pts=ser.map((v,i)=>`${ser.length>1?i/(ser.length-1)*W:W/2},${H-v/100*(H-10)-5}`).join(' ');
  $('hout').innerHTML=`<div class="card" style="margin-bottom:16px"><h3>Agreement over time</h3><p class="sub">${ser.length} saved checks, oldest to newest</p><svg viewBox="0 0 ${W} ${H}" width="100%" height="70" preserveAspectRatio="none" role="img" aria-label="Agreement percentage across ${ser.length} checks"><polyline points="${pts}" fill="none" stroke="var(--s)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div><div class="card">${L.length?L.map(h=>{const d=h.d;return `<div class="hrow" style="--c:${COL[d.level]}"><span class="d"></span><div><button class="t" data-id="${h.id}" type="button" style="color:var(--ink);max-width:100%">${esc(d.question)}</button><small>${esc(verdict(d)[0])} · ${NAMES[h.mode]||h.mode} · ${new Date(h.ts).toLocaleString()}</small></div><span class="mono">${d.confidence}% · SE ${d.entropy}</span><span class="x"><button class="btn gh" data-del="${h.id}" type="button" aria-label="Delete ${esc(d.question)}">Delete</button></span></div>`}).join(''):'<p class="mu">No questions match that filter.</p>'}</div>`;
  $('hout').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{S.cur=S.hist.find(h=>h.id==b.dataset.id);location.hash='#/results'});
- $('hout').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{S.hist=S.hist.filter(h=>h.id!=b.dataset.del);save();drawHist()})}
-$('hf').oninput=drawHist;$('hclr').onclick=()=>{if(S.hist.length&&confirm('Delete all saved queries?')){S.hist=[];save();drawHist()}};
+ $('hout').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const id=b.dataset.del;S.hist=S.hist.filter(h=>h.id!=id);save();if(S.cloud)HX('/api/history/'+encodeURIComponent(id),{method:'DELETE'}).catch(()=>{});drawHist()})}
+$('hf').oninput=drawHist;$('hclr').onclick=()=>{if(S.hist.length&&confirm('Delete all saved queries?')){S.hist=[];save();if(S.cloud)HX('/api/history',{method:'DELETE'}).catch(()=>{});drawHist()}};
 /* method: worked example from the latest real run */
 function worked(){const E=S.cur;$('worked').innerHTML=E?`<p class="sub" style="margin-top:12px">Your latest run: “${esc(E.d.question)}”</p><div class="tw"><table><tr><th>SE<sub>norm</sub></th><th>V<sub>ret</sub></th><th>V<sub>rule</sub></th><th>H</th><th>τ<sub>H</sub></th></tr><tr class="mono"><td>${E.d.entropy}</td><td>${E.d.verification.v_ret}</td><td>${E.d.verification.v_rule}</td><td>${E.d.verification.h}</td><td>${E.d.verification.tau}</td></tr></table></div>`:'<p class="mu" style="margin-top:12px">Run a check to see these terms filled in with real values.</p>'}
 /* router */
@@ -264,7 +272,7 @@ function route(){const r=(location.hash.replace(/^#\/?/,'')||'home').split('/')[
  $('links').classList.remove('open');$('burger').setAttribute('aria-expanded','false');
  if(k==='results'&&!S.busy)showRes();if(k==='history')drawHist();if(k==='method')worked();if(k==='compare'&&!$('cq').value&&S.cur)$('cq').value=S.cur.d.question;
  document.title=({home:'Analyze',results:'Results',compare:'Compare',history:'History',method:'Method'}[k])+' · VeritIQ';window.scrollTo(0,0)}
-addEventListener('hashchange',route);route();
+addEventListener('hashchange',route);route();sync();
 </script>
 </body>
 </html>

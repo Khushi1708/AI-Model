@@ -93,3 +93,11 @@ Questions outside the 23-entry knowledge base get no evidence unless you add `--
 * Wikipedia evidence is checked lexically, so it can confirm a claim but never mark it contradicted; "unverified" does not mean false.
 * The correctness label in `evaluate.py` is a heuristic match against the ground-truth text. Spot-check it by hand.
 * Model names in the Streamlit dropdowns (e.g. `gemini-1.5-flash`) may be retired by the provider; edit the lists in `app.py` if a call fails.
+
+## Query history in Firestore (optional)
+
+1. Create a Firebase project, add a Firestore database (production mode, rules `allow read, write: if false;`).
+2. Project settings > Service accounts > Generate new private key.
+3. Add the JSON as the `FIREBASE_SERVICE_ACCOUNT` environment variable (Vercel > Settings > Environment Variables) and redeploy.
+
+Without the variable the site keeps history in the browser (localStorage). The server never stores API keys.
